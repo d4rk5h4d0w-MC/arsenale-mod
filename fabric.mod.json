@@ -1,0 +1,1 @@
+{"schemaVersion": 1, "id": "arsenale", "version": "3.0.0", "name": "Arsenale", "environment": "*", "entrypoints": {"main": ["it.arsenale.Arsenale"], "client": ["it.arsenale.client.ArsenaleClient"]}, "depends": {"fabricloader": ">=0.18.0", "minecraft": "1.21.11", "fabric-api": "*"}, "mixins": ["arsenale.mixins.json"]}
