@@ -1,0 +1,16 @@
+{
+ "item.arsenale.munizioni": "Munizioni",
+ "item.arsenale.giubbotto": "Giubbotto antiproiettile",
+ "itemGroup.arsenale": "Arsenale",
+ "item.arsenale.pistola": "Pistola",
+ "item.arsenale.revolver": "Revolver",
+ "item.arsenale.mp5": "MP5",
+ "item.arsenale.ak47": "AK-47",
+ "item.arsenale.m4": "M4A1",
+ "item.arsenale.pompa": "Fucile a pompa",
+ "item.arsenale.cecchino": "Cecchino AWP",
+ "item.arsenale.minigun": "Minigun",
+ "item.arsenale.lanciarazzi": "Lanciarazzi",
+ "item.arsenale.lanciafiamme": "Lanciafiamme",
+ "item.arsenale.fulmine": "Pistola Fulmine"
+}
