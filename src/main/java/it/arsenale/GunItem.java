@@ -29,7 +29,7 @@ public class GunItem extends Item {
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (player.getCooldowns().isOnCooldown(stack)) return InteractionResult.FAIL;
-        if (stack.getDamageValue() >= s.mag || (player.isShiftKeyDown() && stack.getDamageValue() > 0)) {
+        if (stack.getDamageValue() >= s.mag || (player.isShiftKeyDown() && player.getXRot() > 70 && stack.getDamageValue() > 0)) {
             reload(level, player, stack);
             return InteractionResult.CONSUME;
         }
@@ -61,13 +61,15 @@ public class GunItem extends Item {
         }
         if (!ok) { player.displayClientMessage(Component.literal("Niente munizioni!"), true); return; }
         stack.setDamageValue(0);
-        player.getCooldowns().addCooldown(stack, 30);
+        player.getCooldowns().addCooldown(stack, s.mag >= 150 ? 100 : s.mag >= 25 ? 50 : s.mag >= 8 ? 35 : 55);
         level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.PLAYERS, 1f, 1.6f);
     }
 
     private void shoot(Level level, Player player, ItemStack stack) {
         if (level.isClientSide()) {
-            player.setXRot(player.getXRot() - s.recoil);
+            float k = player.isShiftKeyDown() ? 0.5f : 1f;
+            player.setXRot(player.getXRot() - s.recoil * k * 1.4f);
+            player.setYRot(player.getYRot() + (player.getRandom().nextFloat() - 0.5f) * s.recoil * k);
             return;
         }
         ServerLevel world = (ServerLevel) level;
@@ -75,6 +77,8 @@ public class GunItem extends Item {
         level.playSound(null, player.getX(), player.getY(), player.getZ(),
                 s.kind == Kind.FLAME ? SoundEvents.FIRECHARGE_USE : SoundEvents.FIREWORK_ROCKET_BLAST,
                 SoundSource.PLAYERS, 1.5f, s.pitch);
+        if (s.kind == Kind.BULLET) level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.5f, Math.min(2f, s.pitch + 0.4f));
         Vec3 eye = player.getEyePosition();
         Vec3 muzzle = eye.add(player.getLookAngle().scale(1.2)).add(0, -0.2, 0);
         world.sendParticles(ParticleTypes.SMOKE, muzzle.x, muzzle.y, muzzle.z, 4, 0.05, 0.05, 0.05, 0.02);
@@ -84,7 +88,8 @@ public class GunItem extends Item {
 
     private void ray(ServerLevel world, Player player, Vec3 eye) {
         var r = player.getRandom();
-        Vec3 dir = player.getLookAngle().add(r.nextGaussian() * s.spread, r.nextGaussian() * s.spread, r.nextGaussian() * s.spread).normalize();
+        double sp = s.spread * (player.isShiftKeyDown() ? 0.3 : 1.6) + (player.isSprinting() ? 0.04 : 0);
+        Vec3 dir = player.getLookAngle().add(r.nextGaussian() * sp, r.nextGaussian() * sp, r.nextGaussian() * sp).normalize();
         Vec3 end = eye.add(dir.scale(s.range));
         var block = world.clip(new ClipContext(eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
         end = block.getLocation();
@@ -99,13 +104,19 @@ public class GunItem extends Item {
             case ROCKET -> ParticleTypes.LARGE_SMOKE;
             default -> ParticleTypes.CRIT;
         };
-        for (double d = 2; d < eye.distanceTo(end); d += 1) {
+        for (double d = 2; d < eye.distanceTo(end); d += s.kind == Kind.BULLET ? 3 : 1) {
             Vec3 p = eye.add(dir.scale(d));
             world.sendParticles(trail, p.x, p.y - 0.15, p.z, 1, 0, 0, 0, 0);
         }
         if (hit != null && hit.getEntity() instanceof LivingEntity target) {
             target.invulnerableTime = 0;
-            target.hurtServer(world, world.damageSources().playerAttack(player), s.damage);
+            boolean head = s.kind == Kind.BULLET && end.y > target.getEyeY() - 0.25;
+            float dmg = s.damage * (float) (1 - 0.4 * eye.distanceTo(end) / s.range) * (head ? 2f : 1f);
+            target.hurtServer(world, world.damageSources().playerAttack(player), dmg);
+            if (head) {
+                world.sendParticles(ParticleTypes.CRIT, end.x, end.y, end.z, 15, 0.1, 0.1, 0.1, 0.4);
+                world.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ARROW_HIT_PLAYER, SoundSource.PLAYERS, 0.7f, 1.2f);
+            }
             if (s.kind == Kind.FLAME) target.igniteForSeconds(5);
         }
         boolean impact = hit != null || block.getType() != net.minecraft.world.phys.HitResult.Type.MISS;
